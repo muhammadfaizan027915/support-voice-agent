@@ -1,0 +1,105 @@
+import { Mistral } from "@mistralai/mistralai";
+import { MistralAgentEvent } from "./agent";
+
+export type MistralTTSEvent =
+  | {
+      type: "tts.delta";
+      speech: Buffer;
+    }
+  | {
+      type: "tts.done";
+      message: string;
+    };
+
+export class MistralTTS {
+  private readonly client: Mistral;
+
+  private abortController: AbortController | null = null;
+
+  constructor() {
+    const apiKey = process.env.MISTRAL_API_KEY;
+
+    if (!apiKey) {
+      throw new Error("Missing MISTRAL_API_KEY");
+    }
+
+    this.client = new Mistral({
+      apiKey,
+    });
+  }
+
+  async *startGenerator(agentStream: AsyncIterable<MistralAgentEvent>) {
+    for await (const agent of agentStream) {
+      if (agent.type !== "agent.done" || !agent.message.trim()) {
+        continue;
+      }
+
+      yield* this.receiveSpeech(agent.message);
+    }
+  }
+
+  private async *receiveSpeech(
+    message: string,
+  ): AsyncIterable<MistralTTSEvent> {
+    const controller = new AbortController();
+    this.abortController = controller;
+
+    try {
+      const response = await this.client.audio.speech.complete(
+        {
+          input: message,
+          model: "voxtral-mini-tts-2603",
+          voiceId: "gb_jane_neutral",
+          responseFormat: "pcm",
+          stream: true,
+        },
+        {
+          signal: controller.signal,
+        },
+      );
+
+      for await (const event of response) {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        if (event.event === "speech.audio.delta") {
+          console.log("[info] Speech Received.");
+
+          yield {
+            type: "tts.delta",
+            speech: event.data.audioData,
+          };
+
+          continue;
+        }
+
+        if (event.event === "speech.audio.done") {
+          console.log("[info] Completed audio generation.");
+
+          yield {
+            type: "tts.done",
+            message: "Speech generated completed.",
+          };
+        }
+      }
+    } catch (error) {
+      if (controller.signal.aborted) {
+        console.log("[info] TTS cancelled.");
+
+        return;
+      }
+
+      console.error("[fatal] TTS failed:", error);
+    } finally {
+      if (this.abortController === controller) {
+        this.abortController = null;
+      }
+    }
+  }
+
+  stop(): void {
+    this.abortController?.abort();
+    this.abortController = null;
+  }
+}
