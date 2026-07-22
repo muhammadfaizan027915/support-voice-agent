@@ -4,6 +4,7 @@ import {
 } from "@mistralai/mistralai/extra/realtime";
 
 import { WritableAsyncIterator } from "../utils";
+import { KnownRealtimeEvent } from "@mistralai/mistralai/extra/realtime/connection.js";
 
 export type MistralSTTEvent =
   | {
@@ -74,7 +75,7 @@ export class MistralSTT {
     audioStream: WritableAsyncIterator<Uint8Array>,
   ): Promise<void> {
     try {
-      for await (const event of this.client.transcribeStream(
+      for await (const response of this.client.transcribeStream(
         audioStream,
         "voxtral-mini-transcribe-realtime-2602",
         {
@@ -84,6 +85,8 @@ export class MistralSTT {
           },
         },
       )) {
+        const event = response as KnownRealtimeEvent;
+
         switch (event.type) {
           case "session.created":
             console.log("[info] Mistral session connected.");

@@ -1,10 +1,11 @@
 import { Mistral } from "@mistralai/mistralai";
 import { MistralAgentEvent } from "./agent";
+import { SpeechStreamAudioDelta } from "@mistralai/mistralai/models/components";
 
 export type MistralTTSEvent =
   | {
       type: "tts.delta";
-      speech: Buffer;
+      speech: string;
     }
   | {
       type: "tts.done";
@@ -68,7 +69,7 @@ export class MistralTTS {
 
           yield {
             type: "tts.delta",
-            speech: event.data.audioData,
+            speech: (event.data as SpeechStreamAudioDelta).audioData,
           };
 
           continue;

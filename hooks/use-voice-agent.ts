@@ -34,7 +34,7 @@ export function useVoiceAgent() {
         data.byteOffset + data.byteLength,
       );
 
-      sendMessage(buffer);
+      sendMessage(buffer as ArrayBuffer);
     },
 
     onSpeechStart: () => {
