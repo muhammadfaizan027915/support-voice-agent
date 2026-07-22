@@ -58,10 +58,12 @@ wss.on("connection", (ws) => {
 
           agent.stop();
           tts.stop();
-          
+
           break;
 
         case "speech.start":
+          ws.send(JSON.stringify({ type: "all.cancel" }));
+          
           if (isUserSpeaking) {
             console.log("[debug] Duplicate speech.start ignored.");
             return;
@@ -74,7 +76,6 @@ wss.on("connection", (ws) => {
           agent.stop();
           tts.stop();
 
-          ws.send(JSON.stringify({ type: "all.cancel" }));
           break;
 
         case "speech.stop":
