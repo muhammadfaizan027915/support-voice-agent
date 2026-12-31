@@ -108,7 +108,9 @@ export function useVoiceAgent() {
         }
 
         case "agent.delta": {
-          setState("thinking");
+          setState((current) =>
+            current === "speaking" ? current : "thinking",
+          );
 
           break;
         }

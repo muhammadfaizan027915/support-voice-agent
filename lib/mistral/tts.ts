@@ -12,10 +12,14 @@ export type MistralTTSEvent =
       message: string;
     };
 
+const COMPLETE_SENTENCES =
+  /^[\s\S]{15,}(?<!\b(?:Dr|[ap]|[ap]\.m)|\d)[.!?](?=\s|$)/i;
+
 export class MistralTTS {
   private readonly client: Mistral;
 
   private abortController: AbortController | null = null;
+  private unspokenText = "";
 
   constructor() {
     const apiKey = process.env.MISTRAL_API_KEY;
@@ -31,11 +35,22 @@ export class MistralTTS {
 
   async *startGenerator(agentStream: AsyncIterable<MistralAgentEvent>) {
     for await (const agent of agentStream) {
-      if (agent.type !== "agent.done" || !agent.message.trim()) {
+      if (agent.type === "agent.delta") {
+        this.unspokenText += agent.message;
+      }
+
+      const text =
+        agent.type === "agent.done"
+          ? this.unspokenText
+          : this.unspokenText.match(COMPLETE_SENTENCES)?.[0];
+
+      if (!text?.trim()) {
         continue;
       }
 
-      yield* this.receiveSpeech(agent.message);
+      this.unspokenText = this.unspokenText.slice(text.length);
+
+      yield* this.receiveSpeech(text.trim());
     }
   }
 
@@ -48,7 +63,8 @@ export class MistralTTS {
     try {
       const response = await this.client.audio.speech.complete(
         {
-          input: message,
+          // The voice reads "9:00 AM" as "nine thousand AM".
+          input: message.replaceAll(":00", ""),
           model: "voxtral-mini-tts-2603",
           voiceId: "gb_jane_neutral",
           responseFormat: "pcm",
@@ -100,6 +116,7 @@ export class MistralTTS {
   }
 
   stop(): void {
+    this.unspokenText = "";
     this.abortController?.abort();
     this.abortController = null;
   }

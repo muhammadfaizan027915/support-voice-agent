@@ -1,5 +1,5 @@
 import { MemorySaver } from "@langchain/langgraph";
-import { createAgent, CreateAgentParams } from "langchain";
+import { AIMessageChunk, createAgent, CreateAgentParams } from "langchain";
 
 import { MistralSTTEvent } from "./stt";
 import { VOICE_AGENT_SYSTEM_PROMPT } from "../prompts";
@@ -14,6 +14,8 @@ export type MistralAgentEvent =
       type: "agent.done";
       message: string;
     };
+
+const TOOL_WAIT_MESSAGE = "Please wait a moment while I process your request. ";
 
 const checkpointer = new MemorySaver();
 
@@ -71,7 +73,13 @@ export class MistralAgent {
           return;
         }
 
-        const text = chunk.content.toString();
+        const isCallingTool =
+          AIMessageChunk.isInstance(chunk) && !!chunk.tool_call_chunks?.length;
+
+        const text =
+          isCallingTool && !message
+            ? TOOL_WAIT_MESSAGE
+            : chunk.content.toString();
 
         if (chunk.type !== "ai" || !text) {
           continue;

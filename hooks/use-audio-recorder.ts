@@ -1,8 +1,8 @@
 import { useCallback, useRef } from "react";
 import { MicVAD } from "@ricky0123/vad-web";
 
-const VAD_REDEMPTION_MS = 2_000;
-const SPEECH_STOP_GRACE_MS = 800;
+const VAD_REDEMPTION_MS = 400;
+const SPEECH_STOP_GRACE_MS = 100;
 
 export function useAudioRecorder(args: {
   onRecieveAudioChunks: (data: Int16Array) => void;
@@ -197,10 +197,16 @@ export function useAudioRecorder(args: {
           }, SPEECH_STOP_GRACE_MS);
         },
 
+        // Very short sounds end here instead of in onSpeechEnd.
+        onVADMisfire: () => {
+          isSpeechActiveRef.current = false;
+
+          args.onSpeechStop?.();
+        },
+
         positiveSpeechThreshold: 0.5,
         negativeSpeechThreshold: 0.35,
 
-        // Increased from 800 ms to tolerate natural pauses.
         redemptionMs: VAD_REDEMPTION_MS,
 
         minSpeechMs: 250,

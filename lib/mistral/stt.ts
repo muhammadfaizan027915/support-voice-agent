@@ -20,6 +20,7 @@ export class MistralSTT {
   private readonly client: RealtimeTranscription;
   private readonly sttStream = new WritableAsyncIterator<MistralSTTEvent>();
   private audioStream: WritableAsyncIterator<Uint8Array> | null = null;
+  private transcript = "";
 
   constructor() {
     const apiKey = process.env.MISTRAL_API_KEY;
@@ -104,10 +105,18 @@ export class MistralSTT {
           case "transcription.done":
             console.log("[info] Transcription done:", event.text);
 
+            this.transcript += ` ${event.text}`;
+
+            if (this.audioStream) {
+              break;
+            }
+
             this.sttStream.write({
               type: "stt.done",
-              transcript: event.text,
+              transcript: this.transcript.trim(),
             });
+
+            this.transcript = "";
             break;
 
           case "error":

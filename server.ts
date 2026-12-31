@@ -14,7 +14,7 @@ wss.on("connection", (ws) => {
   let isUserSpeaking = false;
 
   const stt = new MistralSTT();
-  const agent = new MistralAgent({ model: "mistral-small-latest" });
+  const agent = new MistralAgent({ model: "mistralai:ministral-14b-latest" });
   const tts = new MistralTTS();
 
   (async () => {
